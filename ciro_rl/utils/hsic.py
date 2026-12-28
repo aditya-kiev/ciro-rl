@@ -80,17 +80,17 @@ def _column_sigmas(R: torch.Tensor, sigma: Optional[float]) -> List[float]:
 def pairwise_hsic_exact(R: torch.Tensor, sigma: Optional[float] = None) -> torch.Tensor:
     """Sum of per-coordinate-pair exact HSIC over the (N, d) matrix R.
 
-    HSIC_exact = sum_{i,j} 1/n^2 tr(K_i H K_j H), with K_i the RBF gram of
+    HSIC_exact = sum_{i!=j} 1/n^2 tr(K_i H K_j H), with K_i the RBF gram of
     coordinate i (sigma_j the median heuristic of column j unless given).
     """
     R = R.float()
     n, d = R.shape
     sigmas = _column_sigmas(R, sigma)
     kernels = [rbf_kernel_1d(R[:, j], sigmas[j]) for j in range(d)]
-    total = torch.zeros((), dtype=R.dtype)
+    total = R.sum() * 0.0
     for i in range(d):
-        for k in range(i, d):
-            total = total + biased_hsic_vstat(kernels[i], kernels[k])
+        for k in range(i + 1, d):
+            total = total + 2 * biased_hsic_vstat(kernels[i], kernels[k])
     return total
 
 
@@ -115,12 +115,12 @@ def pairwise_hsic_rff(R: torch.Tensor, sigma: Optional[float] = None,
         b = torch.rand(m_total, generator=g) * (2.0 * torch.pi)
         arr = (R[:, j].reshape(-1, 1) / sigmas[j]) * w.unsqueeze(0) + b.unsqueeze(0)
         phis.append(torch.cos(arr) * (2.0 / m_total) ** 0.5)  # (n, m)
-    total = torch.zeros((), dtype=R.dtype)
+    total = R.sum() * 0.0
     for i in range(d):
         Ki = phis[i] @ phis[i].t()
-        for k in range(i, d):
+        for k in range(i + 1, d):
             Kk = phis[k] @ phis[k].t()
-            total = total + biased_hsic_vstat(Ki, Kk)
+            total = total + 2 * biased_hsic_vstat(Ki, Kk)
     return total
 
 

@@ -52,3 +52,16 @@ def test_biased_vstat_sanity():
     v = biased_hsic_vstat(K, L)
     assert v.dim() == 0
     assert torch.isfinite(v)
+
+
+def test_excludes_self_pairs_and_counts_ordered_pairs():
+    from ciro_rl.utils.hsic import rbf_kernel_1d
+    x = torch.linspace(-2, 2, 12).reshape(-1, 1).requires_grad_()
+    for fn in (pairwise_hsic_exact, pairwise_hsic_rff):
+        val = fn(x, sigma=1.0)
+        assert val.item() == 0.0
+        val.backward(retain_graph=True)
+    r = torch.cat([x, x.square()], dim=1)
+    k, l = [rbf_kernel_1d(r[:, j], 1.0) for j in range(2)]
+    assert torch.allclose(pairwise_hsic_exact(r, sigma=1.0),
+                          2 * biased_hsic_vstat(k, l))

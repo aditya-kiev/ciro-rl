@@ -16,6 +16,7 @@ from ciro_rl.diagnostics.dtg import run_dtg
 from ciro_rl.envs.dcs_wrapper import DCSError
 from ciro_rl.methods import build_model, make_loss_fn
 from ciro_rl.training.provider import DcsPairs, SMTemporalPairs
+from ciro_rl.utils.seeding import set_seed
 
 SCM_NAMES = {"scm_independent", "scm_chain", "scm_confounded"}
 DCS_NAMES = {"dcs_cartpole_balance", "dcs_walker_walk"}
@@ -108,6 +109,8 @@ def run_cell(config_root: Path, dataset: str, method: str, seed: int,
         overrides.update(quick_overrides)
     overrides["method"] = method  # requested method always wins over defaults
     cfg = load_config(config_path, overrides)
+    cfg.seed = seed
+    set_seed(seed)
     is_dcs = dataset in DCS_NAMES
     device = device
 
@@ -116,6 +119,8 @@ def run_cell(config_root: Path, dataset: str, method: str, seed: int,
         return {"dataset": dataset, "method": method, "seed": seed,
                 "skipped": True, "reason": err}
 
+    # Dataset construction may use or reset global random generators.
+    set_seed(seed)
     model = build_model(cfg, device)
     loss_fn = make_loss_fn(method, cfg, placement=cfg.placement)
     cfg.total_steps = compute_total_steps(cfg)
